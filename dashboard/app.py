@@ -2,6 +2,7 @@ import pathlib
 import pandas as pd
 import streamlit as st
 import plotly.express as px
+from src.utils import ensure_columns
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DATA_PROCESSED = ROOT / "data" / "processed"
@@ -14,15 +15,32 @@ st.sidebar.header("Navigation")
 page = st.sidebar.radio("Go to", ["Overview", "Trends", "Forecasts", "Inclusion Projections"])
 
 @st.cache_data
-def load_processed(name: str) -> pd.DataFrame:
+def load_processed(name: str, required_cols: list[str] | None = None) -> pd.DataFrame:
     path = DATA_PROCESSED / name
     if not path.exists():
+        st.error(f"Missing processed file: {path}")
         return pd.DataFrame()
-    return pd.read_csv(path)
+    df = pd.read_csv(path)
+    if required_cols:
+        try:
+            ensure_columns(df, required_cols)
+        except ValueError as exc:
+            st.error(str(exc))
+            return pd.DataFrame()
+    return df
 
-fi_obs = load_processed("fi_observations.csv")
-fi_events = load_processed("fi_events.csv")
-fi_forecasts = load_processed("fi_forecasts.csv")
+fi_obs = load_processed(
+    "fi_observations.csv",
+    required_cols=["indicator_code", "value_numeric", "observation_date"],
+)
+fi_events = load_processed(
+    "fi_events.csv",
+    required_cols=["event_name", "event_date", "category"],
+)
+fi_forecasts = load_processed(
+    "fi_forecasts.csv",
+    required_cols=["indicator_code", "year", "forecast", "scenario"],
+)
 
 if page == "Overview":
     st.subheader("Key Metrics")
